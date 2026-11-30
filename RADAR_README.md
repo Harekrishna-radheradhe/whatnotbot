@@ -1,0 +1,5 @@
+# Version 2 — current-page radar prototype
+Download the feature/giveaway-intel-v1 branch ZIP again and extract it.
+In Chrome open chrome://extensions, enable Developer mode, click Load unpacked, select radar-extension.
+Open https://www.whatnot.com/live or an individual stream, click the extension icon, then Inspect current page.
+The extension reads visible page text and links on your explicit request only. It looks for the screenshot's exact giveaway counter wording. Directory links with giveaway words are hints, not verified active giveaways. It does not scan other tabs, navigate automatically, enter, bypass protections, or collect credentials. Use only where permitted by Whatnot's terms. No live testing has been performed. The original local dashboard is separate; no automatic synchronization yet.

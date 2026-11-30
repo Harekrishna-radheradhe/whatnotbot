@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Giveaway Intel Radar",
+  "version": "2.0.0",
+  "description": "Inspect the current Whatnot page on request. No automatic entries.",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}

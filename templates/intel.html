@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Giveaway Intel AI</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#101524;color:#f1f5ff}
+main{max-width:1100px;margin:auto;padding:26px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:15px}
+h1{font-size:2rem;margin-bottom:5px}
+p,.hint{color:#aab7d5}
+.panel{background:#1b2437;border:1px solid #334158;border-radius:16px;padding:22px;margin-top:20px}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.9rem}
+input,select,button{font:inherit;border-radius:9px;padding:11px;max-width:100%}
+input,select{background:#111a2c;color:#fff;border:1px solid #52627d}
+button{border:0;color:#fff;background:#3768db;cursor:pointer}
+button.secondary{background:#36465d}
+button.danger{background:#883b48}
+button:focus,input:focus,select:focus{outline:2px solid #86b5ff}
+.full{grid-column:1/-1}
+#message{min-height:20px;color:#e6c869}
+table{width:100%;border-collapse:collapse}
+td,th{padding:13px 10px;text-align:left;border-bottom:1px solid #344057;vertical-align:top}
+th{color:#abb9d2;font-size:.85rem}
+small{color:#aab7d5}
+a{color:#9dc3ff;overflow-wrap:anywhere}
+.controls{display:flex;flex-wrap:wrap;gap:6px}
+.controls button{font-size:.83rem;padding:7px}
+.metric{font-weight:700}
+@media(max-width:720px){form{grid-template-columns:1fr}.tablewrap{overflow:auto}table{min-width:800px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>🎁 Giveaway Intel AI</h1><p>Local opportunity tracker · manually observed Whatnot giveaways</p></div>
+<a href="https://www.whatnot.com/" target="_blank" rel="noopener noreferrer">Open Whatnot</a>
+</header>
+<section class="panel">
+<h2>Add an opportunity</h2>
+<p class="hint">Use information you see yourself. Counts and prize values may change. This app does not scan Whatnot or enter giveaways.</p>
+<form id="add">
+<label>Prize / title<input name="title" placeholder="Example: Gaming laptop" maxlength="140" required></label>
+<label>Whatnot livestream link<input name="stream_url" type="url" placeholder="https://www.whatnot.com/..." required></label>
+<label>Participants observed (optional)<input name="entrants" type="number" min="1" step="1" placeholder="Unknown"></label>
+<label>Number of winners<input name="winners" type="number" min="1" step="1" value="1" required></label>
+<label>Estimated total prize value USD (optional)<input name="prize_value" type="number" min="0" step="0.01" placeholder="Unknown"></label>
+<div style="align-self:end"><button type="submit">Add opportunity</button></div>
+</form>
+<div id="message" role="status" aria-live="polite"></div>
+</section>
+<section class="panel">
+<h2>Opportunity ranking</h2>
+<p class="hint">If entrant count is known, estimated win chance = winners ÷ entrants (capped at 100%). Expected prize value = chance × estimated total prize value. These are illustrations assuming an equal, random chance per entrant, not verified platform odds. No financial cost, shipping, taxes, or eligibility adjustment.</p>
+<div class="tablewrap"><table><thead><tr><th>Prize / stream</th><th>Observed entrants</th><th>Win chance*</th><th>Expected value*</th><th>Status</th><th>Actions</th></tr></thead><tbody id="rows"><tr><td colspan="6">No saved opportunities yet.</td></tr></tbody></table></div>
+</section>
+<p class="hint">No browser automation, login credentials, automatic entries or winner prediction. Always read the giveaway's rules and enter manually inside Whatnot.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fmtMoney = n => n == null ? 'Unknown' : new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n);
+const fmtCount = n => n == null ? 'Unknown' : n.toLocaleString('en-US');
+const statuses = ['watching','entered','closed','won','lost'];
+function el(tag,text){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;}
+async function api(url,options){const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j;}
+function actionButton(label,cls,handler){const b=el('button',label);b.className=cls||'secondary';b.addEventListener('click',handler);return b;}
+async function refresh(){
+ try{
+  const data=await api('/api/intel/opportunities');const body=$('rows');body.replaceChildren();
+  if(!data.length){const tr=el('tr');const td=el('td','No saved opportunities yet.');td.colSpan=6;tr.append(td);body.append(tr);return;}
+  for(const item of data){
+   const tr=el('tr');
+   const prize=el('td');prize.append(el('strong',item.title),el('br'));
+   const link=el('a','View livestream');link.href=item.stream_url;link.target='_blank';link.rel='noopener noreferrer';prize.append(link);
+   const entrants=el('td',fmtCount(item.entrants));
+   const p=el('td',item.probability==null?'Unknown':item.probability.toFixed(3)+'%');
+   const ev=el('td',fmtMoney(item.expected_value));
+   const status=el('td');const select=el('select');for(const s of statuses){const option=el('option',s);option.value=s;select.append(option);}select.value=item.status;select.addEventListener('change',async()=>{try{await api('/api/intel/opportunities/'+item.id+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:select.value})});}catch(e){$('message').textContent=e.message;refresh();}});status.append(select);
+   const actions=el('td');const group=el('div');group.className='controls';group.append(actionButton('Delete','danger',async()=>{if(!confirm('Delete this saved opportunity?'))return;try{await api('/api/intel/opportunities/'+item.id,{method:'DELETE'});refresh()}catch(e){$('message').textContent=e.message;}}));actions.append(group);
+   tr.append(prize,entrants,p,ev,status,actions);body.append(tr);
+  }
+ }catch(e){$('message').textContent=e.message;}
+}
+$('add').addEventListener('submit',async e=>{
+ e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget).entries());
+ try{await api('/api/intel/opportunities',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});e.currentTarget.reset();$('message').textContent='Opportunity saved locally.';refresh();}
+ catch(err){$('message').textContent=err.message;}
+});
+refresh();
+</script>
+</body>
+</html>

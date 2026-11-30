@@ -16,7 +16,18 @@ function inspect(){
  const key=u.origin+u.pathname;
  if(!links.has(key)||text.length>links.get(key).title.length)links.set(key,{url:key,title:text||'Livestream',hint:/\bgiveaways?\b|\bgivvy\b|\bgivvys\b/i.test(text)});
  }
- return {count,links:[...links.values()].sort((a,b)=>Number(b.hint)-Number(a.hint)).slice(0,80),url:location.href};
+ const body=document.body.innerText||'';
+ const heading=body.match(/\bUpcoming Giveaways\s*\(\s*(\d+)\s*\)/i);
+ const upcoming=[];
+ if(heading){
+ const section=body.slice(heading.index+heading[0].length,heading.index+heading[0].length+2500);
+ const lines=section.split(/\n/).map(s=>s.trim()).filter(Boolean);
+ for(let i=1;i<lines.length&&upcoming.length<Number(heading[1]);i++){
+ if(/^(?:chat|watching|products\s*\(|sold|auction)$/i.test(lines[i]))break;
+ if(/^Qty\.?\s*:?\s*\d+$/i.test(lines[i])&&!/^Qty/i.test(lines[i-1]))upcoming.push(lines[i-1]);
+ }
+ }
+ return {upcomingCount:heading?Number(heading[1]):null,upcoming,count,links:[...links.values()].sort((a,b)=>Number(b.hint)-Number(a.hint)).slice(0,80),url:location.href};
 }
 document.getElementById('scan').onclick=async()=>{
  out.replaceChildren();
@@ -27,6 +38,7 @@ document.getElementById('scan').onclick=async()=>{
  const [{result:r}]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:inspect});
  if(r.count!==null){line('Visible giveaway entries: '+r.count);line(r.count>0?'Estimated chance with one winner and unchanged eligible count: '+(100/r.count).toFixed(3)+'%':'Odds unknown');line('Prize and eligibility not verified. Expand the giveaway card manually.');link(r.url,'Open observed stream');}
  else line('No matching visible giveaway counter found. This does not prove there is no giveaway.');
+ if(r.upcomingCount!==null){line('Upcoming giveaways: '+r.upcomingCount+' (not active entries)');for(const title of r.upcoming)line('• '+title);if(r.upcoming.length<r.upcomingCount)line('Some prize names were not readable.');}
  if(r.links.length){line('Visible stream links: '+r.links.length+' (title hints are not confirmed giveaways).');for(const item of r.links)link(item.url,(item.hint?'Giveaway hint: ':'')+item.title);}
  }catch(e){line('Inspection failed: '+e.message);}
 };
